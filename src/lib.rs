@@ -277,10 +277,18 @@ const FAR: f32 = 1.0e9;
 const D1: f32 = 1.0;
 const D2: f32 = 1.414_213_6;
 
-unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) {
+unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) -> bool {
+    // 有没有「边缘」可找：覆盖率低于 0.5 的像素当种子。全是 1（比如效果挂在调整
+    // 图层上、蒙版在效果之后才生效）时返回 false，调用方会把整张图当作边缘。
+    let mut seeded = false;
     for i in 0..(w * h) {
         let v = *buf.add(i);
-        *buf.add(i) = if v < 0.5 { 0.0 } else { FAR };
+        if v < 0.5 {
+            seeded = true;
+            *buf.add(i) = 0.0;
+        } else {
+            *buf.add(i) = FAR;
+        }
     }
     for y in 0..h {
         for x in 0..w {
@@ -320,6 +328,7 @@ unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) {
             *buf.add(i) = d;
         }
     }
+    seeded
 }
 
 // ---------------------------------------------------------------- 渲染
@@ -414,10 +423,20 @@ pub extern "C" fn ec_render(
         // ---- 2. 权重场 t：越靠近蒙版边缘越接近 1（模糊越狠）
         if feather > 0.0 {
             if basis == 1 {
-                distance_field(tbuf, w, h);
-                for i in 0..n {
-                    let d = *tbuf.add(i);
-                    *tbuf.add(i) = ramp(1.0 - d / feather, curve);
+                let seeded = distance_field(tbuf, w, h);
+                if seeded {
+                    for i in 0..n {
+                        let d = *tbuf.add(i);
+                        *tbuf.add(i) = ramp(1.0 - d / feather, curve);
+                    }
+                } else {
+                    // 缓冲区里没有蒙版边缘（最典型的例子：效果挂在调整图层上，
+                    // 蒙版要到效果之后才生效，宿主交给插件的 alpha 全是 1）。
+                    // 这时把整块都当作「边缘」，按 模糊大小 + 边缘羽化 均匀糊一遍，
+                    // 蒙版负责框住显示区域 —— 否则 size=0 时会静默什么都不做。
+                    for i in 0..n {
+                        *tbuf.add(i) = 1.0;
+                    }
                 }
             } else {
                 for i in 0..n {
