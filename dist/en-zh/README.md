@@ -18,7 +18,7 @@ mos_blur turns it around: the distance to the mask edge drives **how much blur**
 
 With `Keep Original Opacity` on, the original alpha is written back and colour is renormalised to it — the silhouette never moves, only the content inside it gets blurred.
 
-A pure WebAssembly plug-in cannot read mask geometry (that is native API 2 territory: `padding()`, `layer_input()`), so the mask information here comes from the alpha channel. Switch `Coverage Source` to Luminance to treat brightness as the matte instead.
+A pure WebAssembly plug-in cannot read mask geometry (that is native API 2 territory: `padding()`, `layer_input()`), so `Mask Source = Layer Mask` means the merged mask coverage the host already folded into alpha: whatever combination of rectangular, elliptical or hand-drawn masks the layer carries — in any mode — arrives there. Switch the source to Luminance to use brightness as the matte instead.
 
 ## Parameters
 
@@ -29,7 +29,7 @@ A pure WebAssembly plug-in cannot read mask geometry (that is native API 2 terri
 | Feather Curve `curve` | Linear / Smooth / Ease In / Ease Out | Smooth | Remap of the weight field |
 | Feather Basis `basis` | Mask Gradient / Edge Distance | Edge Distance | Drive the blur from coverage, or from the distance to the mask contour |
 | Quality `quality` | Fast / Standard / High | Standard | Box passes (1/2/2) × cross-fade taps (2/3/5) |
-| Coverage Source `source` | Alpha / Luminance | Alpha | Where the coverage comes from |
+| Mask Source `source` | Layer Mask / Luminance | Layer Mask | Where the coverage comes from |
 | Keep Original Opacity `keep_alpha` | checkbox | off | Off: true convolution, the edge dissolves. On: lock the silhouette, blur only the content |
 | Amount `mix` | 0–100 | 100 | Blend with the original |
 

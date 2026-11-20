@@ -56,7 +56,7 @@
       "name": "蒙版来源",
       "type": "popup",
       "default": 0,
-      "options": ["Alpha 通道", "亮度"],
+      "options": ["图层蒙版", "亮度"],
       "group": "输出"
     },
     {

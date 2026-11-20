@@ -39,9 +39,9 @@
       ]
     },
     "source": {
-      "name": { "zh": "蒙版来源", "en": "Coverage Source" },
+      "name": { "zh": "蒙版来源", "en": "Mask Source" },
       "options": [
-        { "zh": "Alpha 通道", "en": "Alpha Channel" },
+        { "zh": "图层蒙版", "en": "Layer Mask" },
         { "zh": "亮度", "en": "Luminance" }
       ]
     },
