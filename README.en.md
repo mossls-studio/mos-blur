@@ -40,6 +40,16 @@ A pure WebAssembly plug-in cannot read mask geometry (that is native API 2 terri
 - **Keep the silhouette**: enable `Keep Original Opacity`.
 - **Soft masks**: `Feather Basis = Mask Gradient` uses the mask's own gradient as the blur strength.
 
+## Two things that look like "the mask does nothing"
+
+![Adjustment layer vs pre-composed layer](docs/adjustment-vs-layer.png)
+
+**1. The mask mode has to be `Add`.** A freshly created mask can default to `None`, which in this host means the mask takes no part in rendering — the effect then covers the whole frame and the mask looks lost.
+
+**2. The effect has to sit on the layer itself, not on an adjustment layer.** The host hands the plug-in the layer's own pixels with its mask already multiplied into alpha. An adjustment layer's mask is applied *after* the effect, so the plug-in only ever sees alpha = 1: it cannot see the mask contour and cannot grade the blur. On an adjustment layer you get a uniform blur from `Blur Size`, and `Edge Feather` falls back to adding to that uniform radius.
+
+To blur "everything below" with a real gradient: select those layers, pre-compose them (Ctrl+Shift+C), draw the mask on the pre-comp layer (`Add`, mask feather 0), then apply mos_blur with `Blur Size = 0`, `Edge Feather = <max radius>`, `Feather Basis = Edge Distance`.
+
 ## Build
 
 ```powershell

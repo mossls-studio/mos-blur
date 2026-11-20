@@ -94,6 +94,11 @@ D:\mossls\mos\模糊\mos_模糊\
   - 之前的版本 `size=0 + feather>0` 在调整图层上完全无效果，已用「无种子回退」修掉（commit `4e6e9ad`）。
 - **`keep_alpha=true` 在调整图层上会让效果整个消失**（输出 alpha 跟着内容 alpha 走，合成时被丢掉）。
   调整图层上别开它。
+- **蒙版模式 `None` 等于没启用**（2026-11-20 实测）：新建蒙版默认可能是 `None`，此时蒙版完全不参与渲染，
+  效果作用于整帧，用户会以为「蒙版掉了」。讲蒙版驱动之前先确认蒙版模式是 `Add`。
+  对照图在 `docs/adjustment-vs-layer.png`（调整图层整块糊 vs 预合成层真递减），README 里也写了这两条。
+- **外部 helper 也拿不到蒙版路径**：`mos_灯光混合` 的 README 明确写了「AE 蒙版路径无法传给 helper」，
+  所以「调整图层 + 蒙版做真羽化」在当前宿主里没有可行路径，只能改图层结构（普通层 / 预合成层）。
 - 纯色 + `keep_alpha` 时「看不出变化」是正常的：alpha 不变、颜色本来就均匀 → 曾经为此误判成 bug，
   先用 probe 版 wasm（把参数编码成纯色写满画面）排除了宿主，再用 trace 标记确认路径跑完。
   **排查套路保留在 `scratch\`**：`probe_alpha.wat`、`mkprobe.js`、`addtrace.py`、`lib.rs.bak`。
@@ -168,8 +173,9 @@ $py = "C:\Users\koggua\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python
      `effect.plugins.load` 能读出 `mos.blur / 8 参数 / 0.1.0`，`/S /uninstall` 清干净。安装器仓库那次提交见 `suite` 仓库 log。
 2. **远端仓库**：本地已 `git init`（4 个 commit），没配 remote（mos-shake 那几个仓库也没有 remote，是手动推的）。
    套件 README 里这一行现在写的是「本地仓库，尚未推送」，推送后要改成仓库链接。
-3. **调整图层上想按蒙版羽化分级**：wasm 拿不到蒙版，只能走外部 helper（Rust exe，参考 `D:\mossls\mos\vfx\mos_灯光混合`），
-   或者在调整图层底下那层上直接挂效果。
+3. **调整图层上按蒙版羽化分级：当前宿主没有可行路径。** wasm 拿不到蒙版几何；外部 helper 同样不行
+   （`mos_灯光混合` 的 README 记了「AE 蒙版路径无法传给 helper」）。只能用图层结构绕：普通层 / 预合成层，
+   alpha 就是蒙版覆盖率。若宿主以后开放蒙版接口，再考虑 helper 方案。
 4. 可选：`padding` 类边缘处理（wasm 不支持）、更大半径的性能优化（可分离 + 下采样）。
 
 ## 11. 环境注意
