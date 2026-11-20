@@ -1,0 +1,51 @@
+{
+  "$comment": "src/manifest.json 的语言覆盖层。build.js 用 names 语言覆盖 category/name/description/分组，用 params 语言覆盖参数名与下拉选项；没写的键回落到源值。",
+  "category": { "zh": "MOS 模糊", "en": "MOS Blur" },
+  "name": { "zh": "mos_模糊", "en": "mos_blur" },
+  "description": {
+    "zh": "按图层蒙版做真羽化：蒙版覆盖率直接驱动模糊强度，预乘像素做归一化卷积——边缘的内容是真的被抹开、向边缘外扩散，而不是把不透明度调低。设 模糊=0 时只糊边缘，芯子保持清晰。",
+    "en": "True mask feather: the mask coverage drives the blur radius and the premultiplied pixels are averaged by normalized convolution, so edge content is genuinely smeared outward instead of fading opacity. Set Blur Size to 0 to blur only the rim and keep the centre sharp."
+  },
+  "groups": {
+    "模糊": { "zh": "模糊", "en": "Blur" },
+    "边缘羽化": { "zh": "边缘羽化", "en": "Edge Feather" },
+    "输出": { "zh": "输出", "en": "Output" }
+  },
+  "params": {
+    "size": { "name": { "zh": "模糊大小", "en": "Blur Size" } },
+    "feather": { "name": { "zh": "边缘羽化", "en": "Edge Feather" } },
+    "curve": {
+      "name": { "zh": "羽化曲线", "en": "Feather Curve" },
+      "options": [
+        { "zh": "线性", "en": "Linear" },
+        { "zh": "平滑", "en": "Smooth" },
+        { "zh": "缓入", "en": "Ease In" },
+        { "zh": "缓出", "en": "Ease Out" }
+      ]
+    },
+    "basis": {
+      "name": { "zh": "羽化基准", "en": "Feather Basis" },
+      "options": [
+        { "zh": "蒙版渐变", "en": "Mask Gradient" },
+        { "zh": "距边缘", "en": "Edge Distance" }
+      ]
+    },
+    "quality": {
+      "name": { "zh": "质量", "en": "Quality" },
+      "options": [
+        { "zh": "快速", "en": "Fast" },
+        { "zh": "标准", "en": "Standard" },
+        { "zh": "高质量", "en": "High" }
+      ]
+    },
+    "source": {
+      "name": { "zh": "蒙版来源", "en": "Coverage Source" },
+      "options": [
+        { "zh": "Alpha 通道", "en": "Alpha Channel" },
+        { "zh": "亮度", "en": "Luminance" }
+      ]
+    },
+    "keep_alpha": { "name": { "zh": "保留原不透明度", "en": "Keep Original Opacity" } },
+    "mix": { "name": { "zh": "强度", "en": "Amount" } }
+  }
+}

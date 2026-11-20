@@ -1,0 +1,80 @@
+{
+  "api": 2,
+  "id": "mos.blur",
+  "name": "mos_模糊",
+  "category": "MOS 模糊",
+  "version": "0.1.0",
+  "author": "MOSSLS",
+  "description": "按图层蒙版做真羽化：蒙版覆盖率直接驱动模糊强度，预乘像素做归一化卷积——边缘的内容是真的被抹开、向边缘外扩散，而不是把不透明度调低。设 模糊=0 时只糊边缘，芯子保持清晰。",
+  "params": [
+    {
+      "id": "size",
+      "name": "模糊大小",
+      "type": "slider",
+      "default": 8,
+      "min": 0,
+      "max": 400,
+      "decimals": 1,
+      "group": "模糊"
+    },
+    {
+      "id": "feather",
+      "name": "边缘羽化",
+      "type": "slider",
+      "default": 40,
+      "min": 0,
+      "max": 400,
+      "decimals": 1,
+      "group": "边缘羽化"
+    },
+    {
+      "id": "curve",
+      "name": "羽化曲线",
+      "type": "popup",
+      "default": 1,
+      "options": ["线性", "平滑", "缓入", "缓出"],
+      "group": "边缘羽化"
+    },
+    {
+      "id": "basis",
+      "name": "羽化基准",
+      "type": "popup",
+      "default": 1,
+      "options": ["蒙版渐变", "距边缘"],
+      "group": "边缘羽化"
+    },
+    {
+      "id": "quality",
+      "name": "质量",
+      "type": "popup",
+      "default": 1,
+      "options": ["快速", "标准", "高质量"],
+      "group": "输出"
+    },
+    {
+      "id": "source",
+      "name": "蒙版来源",
+      "type": "popup",
+      "default": 0,
+      "options": ["Alpha 通道", "亮度"],
+      "group": "输出"
+    },
+    {
+      "id": "keep_alpha",
+      "name": "保留原不透明度",
+      "type": "checkbox",
+      "default": false,
+      "group": "输出"
+    },
+    {
+      "id": "mix",
+      "name": "强度",
+      "type": "slider",
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "decimals": 0,
+      "group": "输出"
+    }
+  ]
+}
