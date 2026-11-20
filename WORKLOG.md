@@ -1,7 +1,7 @@
 # 工作日志 · mos_模糊（mos.blur）
 
 > 交接用。换环境/换模型后先读这一份，再动手。
-> 最后更新：2026-11-20 23:10（commit `4e6e9ad`）
+> 最后更新：2026-11-20 23:20（已并入 MOS 套件安装器 1.2.0）
 
 ---
 
@@ -9,6 +9,7 @@
 
 插件已经**能用**：`D:\mossls\mos\模糊\mos_模糊` 是一个完整的独立项目（Rust → wasm，4 种语言组合），
 测试全绿，在 EffectCraft 里实测过「蒙版驱动模糊」，也已经装进 `%APPDATA%\EffectCraft\Plug-ins\mos_blur.wasm`。
+**2026-11-20 起已并入 MOS 套件**（`D:\mossls\mos\suite`）：安装器 1.2.0 会装它，效果面板里独立成「MOS 模糊 / MOS Blur」组。
 
 ## 2. 任务与目标演进
 
@@ -113,6 +114,8 @@ node build.js                     # 4 变体 → dist\<variant>\mos_blur.wasm
 node build.js --variant=zh-zh     # 单个
 node tools/test_wasm.js           # 假宿主测试 + 出图到 build\out\
 Copy-Item dist\zh-zh\mos_blur.wasm "$env:APPDATA\EffectCraft\Plug-ins\mos_blur.wasm" -Force
+# 或者走套件安装器（会一并带上其他 4 个效果）
+powershell -ExecutionPolicy Bypass -File "D:\mossls\mos\suite\installer\build.ps1"   # → suite\release\MOS-Suite-Setup-1.2.0.exe
 ```
 
 在 EffectCraft 里跑一段命令（JSON 数组，`run --commands`）：
@@ -152,14 +155,19 @@ $py = "C:\Users\koggua\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python
 
 ## 10. 遗留 / 下一步
 
-1. **套件安装器接入**（用户提过「属于套件模糊组」，目前只做到 category 分类）。要改：
-   - `D:\mossls\mos\suite\installer\src\InstallerCore.cs`：`Components()`（约 87-90 行）加 blur 组件，`Has()`（约 56-68 行）加映射；
-   - `...\src\L10n.cs`：`EffectName` 加 `case "blur"`，`GroupName` 加 `"blur"` → `MOS 模糊 / MOS Blur`；
-   - `...\installer\build.ps1`：`$effects` 加 `@{Root='D:\mossls\mos\模糊\mos_模糊'; File='mos_blur.wasm'}`；
-   - `D:\mossls\mos\suite\build.ps1`：加一次 mos_blur 构建；
-   - `...\src\InstallerForm.cs:449-497` `BuildComponentsCard` 现在是**两列写死**（deform / vfx），要改成三列或加一行，
-     `ApplyNames()` 的 `i==0?"deform":"vfx"` 也要跟着改。
-2. **远端仓库**：本地已 `git init` + 3 个 commit，没配 remote（mos-shake 那几个仓库也没有 remote，是手动推的）。
+1. ~~**套件安装器接入**~~ **已完成**（安装器 1.2.0，2026-11-20）。改动：
+   - `suite\installer\src\InstallerCore.cs`：`Components()` 加 `blur / mos_blur.wasm / 0.1.0 / group=blur`，`Has()` 加 `blur → mos_blur.wasm`，
+     卸载 `known[]` 加 `Plug-ins\mos_blur.wasm`，`SuiteVersion` → `1.2.0`；
+   - `suite\installer\src\L10n.cs`：`EffectName("blur")` → `mos_模糊 / mos_blur`，`GroupName("blur")` → `MOS 模糊 / MOS Blur`，
+     hero / 卸载文案改成「5 个效果」；
+   - `suite\installer\src\InstallerForm.cs`：组件卡从**两列改三列**（形变 / 视效 / 模糊），窗口 760 → 880 dp，
+     `groupLabels` 旁边新增 `groupIds`，`ApplyNames()` 不再写死 `i==0?"deform":"vfx"`；
+   - `suite\installer\build.ps1`、`suite\build.ps1`：payload 与构建流程加 `模糊\mos_模糊`；
+   - `suite\docs\zh\安装说明.md`、`docs\en\Install-Guide.md`、`README.md`、四张界面截图同步更新。
+   - 自测：`MOS-Suite-Setup-1.2.0.exe /S /dir=<临时目录>` 装出 `Plug-ins\mos_blur.wasm`（哈希与 `dist\zh-zh` 一致），
+     `effect.plugins.load` 能读出 `mos.blur / 8 参数 / 0.1.0`，`/S /uninstall` 清干净。安装器仓库那次提交见 `suite` 仓库 log。
+2. **远端仓库**：本地已 `git init`（4 个 commit），没配 remote（mos-shake 那几个仓库也没有 remote，是手动推的）。
+   套件 README 里这一行现在写的是「本地仓库，尚未推送」，推送后要改成仓库链接。
 3. **调整图层上想按蒙版羽化分级**：wasm 拿不到蒙版，只能走外部 helper（Rust exe，参考 `D:\mossls\mos\vfx\mos_灯光混合`），
    或者在调整图层底下那层上直接挂效果。
 4. 可选：`padding` 类边缘处理（wasm 不支持）、更大半径的性能优化（可分离 + 下采样）。
