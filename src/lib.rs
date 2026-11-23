@@ -631,7 +631,7 @@ pub extern "C" fn ec_render(
         // 当走传统无矢量蒙版且 basis != 2（旧版「整层基础模糊 size + 边缘额外模糊 feather」）时：
         //   - 保持向后兼容：从 `size` 过渡到 `size + feather`。
         let (r_min, r_max) = if used_vector_masks || basis == 2 {
-            (0.0f32, size + if size <= EPS { feather } else { 0.0 })
+            (0.0f32, size)
         } else {
             (size, size + feather)
         };

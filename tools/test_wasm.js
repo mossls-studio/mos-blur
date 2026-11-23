@@ -429,7 +429,16 @@ async function main() {
     soft.plain,
     vecMask
   );
-  // 蒙版中心在 vecHard / vecRamp 下被真实模糊（与原图 soft.plain 差异明显），而蒙版外远角 (20,20) 保持清晰
+  // 场景 C：模糊大小 size=0 时，即使 feather=48，也不应该有任何模糊（保持原图，不跳变）
+  const { out: vecZero } = renderFrame(
+    ex,
+    W,
+    H,
+    P({ size: 0, feather: 48, basis: 2, source: 0, expansion: 16, invert: false }),
+    soft.plain,
+    vecMask
+  );
+  check(meanAbsDiff(vecZero, soft.plain) < 1e-6, '矢量蒙版（size=0, feather=48）模糊大小为 0 时完全不模糊，无跳变');
   const centerIdx = ((200 * W) + 320) * 4;
   const cornerIdx = ((20 * W) + 20) * 4;
   let hardCenterDiff = 0;
