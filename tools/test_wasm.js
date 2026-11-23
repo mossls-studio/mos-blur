@@ -403,11 +403,21 @@ async function main() {
     rx, ry + rh,
   ];
   // 调整图层输入：soft.plain（alpha 全是 1，没有任何图层透明度裁切）
+  // 场景 A：像用户在界面里调的那样：模糊大小 size=48、边缘羽化 feather=0、蒙版扩展=16（硬边分界但蒙版内模糊）
+  const { out: vecHard } = renderFrame(
+    ex,
+    W,
+    H,
+    P({ size: 48, feather: 0, basis: 1, source: 0, expansion: 16, invert: false }),
+    soft.plain,
+    vecMask
+  );
+  // 场景 B：模糊大小 size=48、边缘羽化 feather=48、蒙版扩展=16（带模糊半径羽化过渡）
   const { out: vecRamp } = renderFrame(
     ex,
     W,
     H,
-    P({ size: 0, feather: 48, basis: 2, source: 0, expansion: 16, invert: false }),
+    P({ size: 48, feather: 48, basis: 2, source: 0, expansion: 16, invert: false }),
     soft.plain,
     vecMask
   );
@@ -415,32 +425,39 @@ async function main() {
     ex,
     W,
     H,
-    P({ size: 0, feather: 48, basis: 2, source: 0, expansion: 16, invert: true }),
+    P({ size: 48, feather: 48, basis: 2, source: 0, expansion: 16, invert: true }),
     soft.plain,
     vecMask
   );
-  // 蒙版中心在 vecRamp 下被真实模糊（与原图 soft.plain 差异明显），而蒙版外远角 (20,20) 保持清晰
+  // 蒙版中心在 vecHard / vecRamp 下被真实模糊（与原图 soft.plain 差异明显），而蒙版外远角 (20,20) 保持清晰
   const centerIdx = ((200 * W) + 320) * 4;
   const cornerIdx = ((20 * W) + 20) * 4;
+  let hardCenterDiff = 0;
+  let hardCornerDiff = 0;
   let centerDiff = 0;
   let cornerDiff = 0;
   let invCornerDiff = 0;
   for (let y = 180; y < 220; y++) {
     for (let x = 300; x < 340; x++) {
       const o = (y * W + x) * 4;
+      hardCenterDiff += Math.abs(vecHard[o] - soft.plain[o]);
       centerDiff += Math.abs(vecRamp[o] - soft.plain[o]);
     }
   }
+  hardCenterDiff /= (40 * 40);
   centerDiff /= (40 * 40);
   for (let y = 10; y < 30; y++) {
     for (let x = 10; x < 30; x++) {
       const o = (y * W + x) * 4;
+      hardCornerDiff += Math.abs(vecHard[o] - soft.plain[o]);
       cornerDiff += Math.abs(vecRamp[o] - soft.plain[o]);
       invCornerDiff += Math.abs(vecRampInv[o] - soft.plain[o]);
     }
   }
+  hardCornerDiff /= (20 * 20);
   cornerDiff /= (20 * 20);
   invCornerDiff /= (20 * 20);
+  check(hardCenterDiff > 0.05 && hardCornerDiff < 1e-5, `矢量蒙版（size=48, feather=0）内部模糊(${hardCenterDiff.toFixed(4)})、外部清晰(${hardCornerDiff.toFixed(6)})`);
   check(centerDiff > 0.05 && cornerDiff < 1e-5, `矢量蒙版（蒙版模式=无 / 调整图层）内部模糊(${centerDiff.toFixed(4)})、外部清晰(${cornerDiff.toFixed(6)})`);
   check(invCornerDiff > 0.05 && vecRamp[centerIdx + 3] === 1 && vecRamp[cornerIdx + 3] === 1, `反转蒙版生效(${invCornerDiff.toFixed(4)})且全图 Alpha 保持 1 不被裁切`);
 

@@ -621,23 +621,33 @@ pub extern "C" fn ec_render(
 
         // ---- 3. 多档真实模糊，再按权重分段交叉淡化
         //
-        // 只做「清晰 ↔ 大半径」两档混合的话，中间档等于把清晰和糊糊的两张图叠加，
-        // 看起来像重影而不是「逐渐变糊」。所以按 taps 多打几档：
-        //   u = t * (taps-1)，落在第 k-1 与第 k 档之间，就是一次线性插值。
-        // 逐档累计（lerp(acc, blur_k, clamp(u-(k-1),0,1))）与分段线性插值等价。
+        // 当存在矢量蒙版（或选择了 basis == 2「蒙版区域过渡」）时：
+        //   - `size`（模糊大小）就是蒙版内部的最高模糊半径（0 → size 由 tbuf 权重场控制）；
+        //   - `feather`（边缘羽化）专门控制蒙版边缘过渡带的宽度（feather = 0 即硬边模糊分界，feather > 0 即平滑模糊半径羽化过渡）。
+        // 当走传统无矢量蒙版且 basis != 2（旧版「整层基础模糊 size + 边缘额外模糊 feather」）时：
+        //   - 保持向后兼容：从 `size` 过渡到 `size + feather`。
+        let (r_min, r_max) = if used_vector_masks || basis == 2 {
+            (0.0f32, size + if size <= EPS { feather } else { 0.0 })
+        } else {
+            (size, size + feather)
+        };
+        let r_span = r_max - r_min;
+
         for i in 0..n4 {
             *acc.add(i) = *px.add(i);
         }
-        blur_inplace(acc, w, h, size, passes, pre);
+        if r_min > EPS {
+            blur_inplace(acc, w, h, r_min, passes, pre);
+        }
 
-        if feather > 0.0 && taps >= 2 {
+        if r_span > EPS && taps >= 2 {
             let steps = (taps - 1) as f32;
             for k in 1..taps {
-                let add = feather * (k as f32) / steps;
+                let rad = r_min + r_span * (k as f32) / steps;
                 for i in 0..n4 {
                     *tmp.add(i) = *px.add(i);
                 }
-                blur_inplace(tmp, w, h, size + add, passes, pre);
+                blur_inplace(tmp, w, h, rad, passes, pre);
                 let from = (k - 1) as f32;
                 for i in 0..n {
                     let t = clamp01(*tbuf.add(i) * steps - from);
