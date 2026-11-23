@@ -63,11 +63,15 @@ fn grow_to(end: usize) -> bool {
 /// 竞技场起点：首次调用时取「初始线性内存的末端」。
 /// wasm-ld 把栈放在初始内存顶部并从那里往下长，所以它上方永远是空的。
 fn arena_base() -> usize {
+    // 预留 100 KB 栈空间（wasm-ld 默认将 __stack_pointer 设在初始 1 页 = 64 KB 处，
+    // 但大缓冲区的临时切片等局部变量最好完全不与 arena 重叠；从第 4 页 = 256 KB 起步绝对安全）。
+    const MIN_ARENA_BASE: usize = 4 * PAGE;
     unsafe {
         if ARENA_BASE == 0 {
             let top = mem_bytes();
-            ARENA_BASE = top;
-            ARENA_CUR = top;
+            let base = if top < MIN_ARENA_BASE { MIN_ARENA_BASE } else { top };
+            ARENA_BASE = base;
+            ARENA_CUR = base;
         }
         ARENA_BASE
     }
@@ -480,8 +484,8 @@ pub extern "C" fn ec_render(
     let w = width as usize;
     let h = height as usize;
     let n = w * h;
-    if n == 0 || n > 16_000_000 {
-        return 1;
+    if n == 0 || n > 64_000_000 {
+        return 0;
     }
 
     let px = pixels as *mut f32;
