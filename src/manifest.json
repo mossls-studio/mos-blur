@@ -3,9 +3,9 @@
   "id": "mos.blur",
   "name": "mos_模糊",
   "category": "MOS 模糊",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "MOSSLS",
-  "description": "按图层蒙版做真羽化：蒙版覆盖率直接驱动模糊强度，预乘像素做归一化卷积——边缘的内容是真的被抹开、向边缘外扩散，而不是把不透明度调低。设 模糊=0 时只糊边缘，芯子保持清晰。",
+  "description": "按图层蒙版做真羽化（复合模糊式可变半径模糊）：直接摄取图层蒙版矢量路径（含模式为「无」的蒙版，调整图层上同样生效！）或 Alpha/亮度，按到蒙版边缘的有符号距离驱动每个像素的真实模糊半径——边缘内容是真的按逐渐变化的半径被卷积抹开，而不是把清晰图和模糊图做透明度叠加。设 模糊=0 时只糊蒙版区域/边缘。",
   "params": [
     {
       "id": "size",
@@ -40,7 +40,7 @@
       "name": "羽化基准",
       "type": "popup",
       "default": 1,
-      "options": ["蒙版渐变", "距边缘"],
+      "options": ["蒙版渐变", "距边缘", "蒙版区域过渡"],
       "group": "边缘羽化"
     },
     {
@@ -56,7 +56,7 @@
       "name": "蒙版来源",
       "type": "popup",
       "default": 0,
-      "options": ["图层蒙版", "亮度"],
+      "options": ["图层蒙版", "亮度", "Alpha 通道"],
       "group": "输出"
     },
     {
@@ -75,6 +75,23 @@
       "max": 100,
       "decimals": 0,
       "group": "输出"
+    },
+    {
+      "id": "expansion",
+      "name": "蒙版扩展",
+      "type": "slider",
+      "default": 0,
+      "min": -400,
+      "max": 400,
+      "decimals": 1,
+      "group": "边缘羽化"
+    },
+    {
+      "id": "invert",
+      "name": "反转蒙版",
+      "type": "checkbox",
+      "default": false,
+      "group": "边缘羽化"
     }
   ]
 }

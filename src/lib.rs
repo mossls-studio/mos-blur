@@ -39,6 +39,8 @@ fn on_panic(_: &PanicInfo) -> ! {
 
 static mut ARENA_BASE: usize = 0;
 static mut ARENA_CUR: usize = 0;
+static mut MASKS_PTR: usize = 0;
+static mut MASKS_LEN: usize = 0;
 
 #[inline]
 fn mem_bytes() -> usize {
@@ -94,8 +96,27 @@ pub extern "C" fn ec_alloc(n: i32) -> i32 {
     if !grow_to(want) {
         return 0;
     }
-    unsafe { ARENA_CUR = want };
+    unsafe {
+        ARENA_CUR = want;
+        MASKS_PTR = 0;
+        MASKS_LEN = 0;
+    }
     base as i32
+}
+
+/// 宿主在 `ec_render` 前可选调用的蒙版路径注入钩子：
+/// `ptr` 指向 `[mask_count, (closed, inverted, n_pts, x0, y0, …), …]` 的 `f64` 数组（已换算到 buffer 像素坐标）。
+#[no_mangle]
+pub extern "C" fn ec_set_masks(ptr: i32, len: i32) {
+    unsafe {
+        if ptr > 0 && len > 0 {
+            MASKS_PTR = ptr as usize;
+            MASKS_LEN = len as usize;
+        } else {
+            MASKS_PTR = 0;
+            MASKS_LEN = 0;
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 小工具
@@ -277,18 +298,99 @@ const FAR: f32 = 1.0e9;
 const D1: f32 = 1.0;
 const D2: f32 = 1.414_213_6;
 
-unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) -> bool {
-    // 有没有「边缘」可找：覆盖率低于 0.5 的像素当种子。全是 1（比如效果挂在调整
-    // 图层上、蒙版在效果之后才生效）时返回 false，调用方会把整张图当作边缘。
-    let mut seeded = false;
+/// 判断点 `(px, py)` 是否在多段线顶点数组 `pts`（长度 `n_pts * 2`）内部（奇偶绕数法）。
+#[inline]
+unsafe fn point_in_poly(pts: *const f64, n_pts: usize, px: f32, py: f32) -> bool {
+    let mut inside = false;
+    let mut j = n_pts - 1;
+    let mut i = 0;
+    while i < n_pts {
+        let xi = *pts.add(i * 2) as f32;
+        let yi = *pts.add(i * 2 + 1) as f32;
+        let xj = *pts.add(j * 2) as f32;
+        let yj = *pts.add(j * 2 + 1) as f32;
+        if ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi) {
+            inside = !inside;
+        }
+        j = i;
+        i += 1;
+    }
+    inside
+}
+
+/// 若宿主通过 `ec_set_masks` 传入了至少一条有效闭合蒙版路径（含模式为「无」的蒙版），
+/// 将所有蒙版的并集光栅化到 `buf`（蒙版内 = 1.0，蒙版外 = 0.0）并返回 `true`。
+unsafe fn rasterize_mask_paths(buf: *mut f32, w: usize, h: usize) -> bool {
+    if MASKS_PTR == 0 || MASKS_LEN < 10 {
+        return false;
+    }
+    let raw = MASKS_PTR as *const f64;
+    let count = (*raw) as usize;
+    if count == 0 {
+        return false;
+    }
+    // 先校验是否存在至少一条 >= 3 顶点的蒙版
+    let mut pos = 1usize;
+    let mut valid_masks = 0usize;
+    let mut m = 0usize;
+    while m < count && pos + 3 <= MASKS_LEN {
+        let n_pts = (*raw.add(pos + 2)) as usize;
+        pos += 3;
+        if n_pts >= 3 && pos + n_pts * 2 <= MASKS_LEN {
+            valid_masks += 1;
+        }
+        pos += n_pts * 2;
+        m += 1;
+    }
+    if valid_masks == 0 {
+        return false;
+    }
+    for y in 0..h {
+        let py = y as f32 + 0.5;
+        let row = y * w;
+        for x in 0..w {
+            let px = x as f32 + 0.5;
+            let mut hit = false;
+            let mut p = 1usize;
+            let mut k = 0usize;
+            while k < count && p + 3 <= MASKS_LEN {
+                let inv = *raw.add(p + 1) > 0.5;
+                let n_pts = (*raw.add(p + 2)) as usize;
+                p += 3;
+                if n_pts >= 3 && p + n_pts * 2 <= MASKS_LEN {
+                    let inside = point_in_poly(raw.add(p), n_pts, px, py);
+                    if inside != inv {
+                        hit = true;
+                        break;
+                    }
+                }
+                p += n_pts * 2;
+                k += 1;
+            }
+            *buf.add(row + x) = if hit { 1.0 } else { 0.0 };
+        }
+    }
+    true
+}
+
+/// 单向倒角距离场：`buf` 中 `< 0.5` 的像素距离为 0，`>= 0.5` 的像素算出到最近 `< 0.5` 像素的欧氏近似距离。
+/// 若全图无种子或全为种子则返回 `false`。
+unsafe fn chamfer_pass(buf: *mut f32, w: usize, h: usize, seed_below_half: bool) -> bool {
+    let mut has_seed = false;
+    let mut has_non_seed = false;
     for i in 0..(w * h) {
         let v = *buf.add(i);
-        if v < 0.5 {
-            seeded = true;
+        let is_seed = if seed_below_half { v < 0.5 } else { v >= 0.5 };
+        if is_seed {
+            has_seed = true;
             *buf.add(i) = 0.0;
         } else {
+            has_non_seed = true;
             *buf.add(i) = FAR;
         }
+    }
+    if !has_seed || !has_non_seed {
+        return false;
     }
     for y in 0..h {
         for x in 0..w {
@@ -328,7 +430,33 @@ unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) -> bool {
             *buf.add(i) = d;
         }
     }
-    seeded
+    true
+}
+
+unsafe fn distance_field(buf: *mut f32, w: usize, h: usize) -> bool {
+    chamfer_pass(buf, w, h, true)
+}
+
+/// 有符号距离场（Signed Distance Field）：
+/// 输入 `buf` 为 0..1 覆盖率（`>= 0.5` 为蒙版内，`< 0.5` 为蒙版外），`tmp` 为临时单通道缓冲。
+/// 输出写回 `buf`：蒙版内为正距离（离边界多远），蒙版外为负距离（离边界多远）。
+unsafe fn signed_distance_field(buf: *mut f32, tmp: *mut f32, w: usize, h: usize) -> bool {
+    let n = w * h;
+    for i in 0..n {
+        *tmp.add(i) = *buf.add(i);
+    }
+    if !chamfer_pass(buf, w, h, true) {
+        return false;
+    }
+    if !chamfer_pass(tmp, w, h, false) {
+        return false;
+    }
+    for i in 0..n {
+        let d_in = *buf.add(i);
+        let d_out = *tmp.add(i);
+        *buf.add(i) = if d_in > 0.0 { d_in - 0.5 } else { -(d_out - 0.5) };
+    }
+    true
 }
 
 // ---------------------------------------------------------------- 渲染
@@ -381,6 +509,8 @@ pub extern "C" fn ec_render(
     let source = p(5) as i32;
     let keep_alpha = p(6) > 0.5;
     let mix = clamp01(p(7) * 0.01);
+    let expansion = if nparams >= 9 && p(8).is_finite() { p(8) * sc } else { 0.0 };
+    let invert = nparams >= 10 && p(9) > 0.5;
 
     if size <= 0.0 && feather <= 0.0 {
         return 0; // 没有模糊，原样返回
@@ -404,24 +534,67 @@ pub extern "C" fn ec_render(
     let n4 = n * 4;
 
     unsafe {
-        // ---- 1. 覆盖率
-        for i in 0..n {
-            let o = i * 4;
-            let av = *px.add(o + 3);
-            *tbuf.add(i) = if source == 0 {
-                clamp01(av)
-            } else {
-                let inv = if av > EPS { 1.0 / av } else { 0.0 };
-                clamp01(
-                    0.2126 * (*px.add(o) * inv)
-                        + 0.7152 * (*px.add(o + 1) * inv)
-                        + 0.0722 * (*px.add(o + 2) * inv),
-                )
-            };
+        // ---- 1. 覆盖率：source=0 优先使用宿主传来的图层蒙版矢量路径（支持调整图层和模式为「无」的蒙版！）
+        let used_vector_masks = source == 0 && rasterize_mask_paths(tbuf, w, h);
+        if !used_vector_masks {
+            for i in 0..n {
+                let o = i * 4;
+                let av = *px.add(o + 3);
+                *tbuf.add(i) = if source != 1 {
+                    clamp01(av)
+                } else {
+                    let inv = if av > EPS { 1.0 / av } else { 0.0 };
+                    clamp01(
+                        0.2126 * (*px.add(o) * inv)
+                            + 0.7152 * (*px.add(o + 1) * inv)
+                            + 0.0722 * (*px.add(o + 2) * inv),
+                    )
+                };
+            }
+        }
+        if invert {
+            for i in 0..n {
+                *tbuf.add(i) = 1.0 - *tbuf.add(i);
+            }
         }
 
-        // ---- 2. 权重场 t：越靠近蒙版边缘越接近 1（模糊越狠）
-        if feather > 0.0 {
+        // ---- 2. 权重场 t：
+        //   - 当存在矢量蒙版路径或选择了 basis == 2（蒙版区域过渡），又或设置了 expansion != 0 时：
+        //     用有符号距离场 SDF(x,y) + expansion：
+        //     * basis == 1（距边缘）：在偏移后的蒙版边界两侧（或内侧）产生 feather 宽度的边缘模糊带；
+        //     * basis == 2 或 used_vector_masks（复合模糊式区域过渡）：蒙版内部 t=1（最大模糊），
+        //       向外（及向内，跨度 feather）平滑过渡到 t=0（完全清晰，无半透明图层重影！）。
+        if used_vector_masks || basis == 2 || expansion.abs() > EPS {
+            let seeded = signed_distance_field(tbuf, tmp, w, h);
+            if seeded {
+                let f_band = maxf(feather, 1.0);
+                for i in 0..n {
+                    let sd = *tbuf.add(i) + expansion;
+                    let raw_t = if basis == 1 && !used_vector_masks {
+                        // 传统「仅距边缘」：只在蒙版内侧边缘一圈模糊
+                        if sd >= 0.0 {
+                            1.0 - sd / f_band
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        // 复合模糊式区域过渡：sd > +feather/2 为 1，sd < -feather/2 为 0，中间在 feather 宽度内平滑过渡
+                        if feather > EPS {
+                            0.5 + sd / feather
+                        } else if sd >= 0.0 {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    };
+                    *tbuf.add(i) = ramp(raw_t, curve);
+                }
+            } else {
+                for i in 0..n {
+                    *tbuf.add(i) = 1.0;
+                }
+            }
+        } else if feather > 0.0 {
             if basis == 1 {
                 let seeded = distance_field(tbuf, w, h);
                 if seeded {
@@ -430,10 +603,6 @@ pub extern "C" fn ec_render(
                         *tbuf.add(i) = ramp(1.0 - d / feather, curve);
                     }
                 } else {
-                    // 缓冲区里没有蒙版边缘（最典型的例子：效果挂在调整图层上，
-                    // 蒙版要到效果之后才生效，宿主交给插件的 alpha 全是 1）。
-                    // 这时把整块都当作「边缘」，按 模糊大小 + 边缘羽化 均匀糊一遍，
-                    // 蒙版负责框住显示区域 —— 否则 size=0 时会静默什么都不做。
                     for i in 0..n {
                         *tbuf.add(i) = 1.0;
                     }

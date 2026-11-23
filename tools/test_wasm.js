@@ -156,15 +156,25 @@ async function loadWasm(file) {
   return ex;
 }
 
-function renderFrame(ex, w, h, params, px) {
+function renderFrame(ex, w, h, params, px, masks = null) {
   const nparams = params.length;
-  const base = ex.ec_alloc(nparams * 8 + w * h * 16);
+  const masksLen = masks ? masks.length : 0;
+  const base = ex.ec_alloc(nparams * 8 + w * h * 16 + masksLen * 8);
   if (!base) throw new Error('ec_alloc 返回 0');
   // 参数是 f64（每个 8 字节），像素是 f32（预乘 RGBA），两者在 base 里先后摆放
   new Float64Array(ex.memory.buffer).set(params, base / 8);
   let f32 = new Float32Array(ex.memory.buffer);
   const pixPtr = base + nparams * 8;
   f32.set(px, pixPtr / 4);
+  if (ex.ec_set_masks) {
+    if (masks && masksLen > 0) {
+      const masksPtr = pixPtr + w * h * 16;
+      new Float64Array(ex.memory.buffer).set(masks, masksPtr / 8);
+      ex.ec_set_masks(masksPtr, masksLen);
+    } else {
+      ex.ec_set_masks(0, 0);
+    }
+  }
   const rc = ex.ec_render(pixPtr, w, h, base, nparams, 0, 1);
   f32 = new Float32Array(ex.memory.buffer); // ec_render 可能 grow 过内存
   const out = f32.slice(pixPtr / 4, pixPtr / 4 + w * h * 4);
@@ -290,7 +300,7 @@ async function main() {
   const hard = makeScene(W, H, (x, y) => rectMask(x, y, RECT, 0.0));
   const ellipse = makeScene(W, H, (x, y) => ellipseMask(x, y, 320, 200, 200, 130, 36));
 
-  // 参数顺序：size, feather, curve, basis, quality, source, keep_alpha, mix
+  // 参数顺序：size, feather, curve, basis, quality, source, keep_alpha, mix, expansion, invert
   const P = (o) => [
     o.size ?? 8,
     o.feather ?? 40,
@@ -300,6 +310,8 @@ async function main() {
     o.source ?? 0,
     o.keepAlpha ? 1 : 0,
     o.mix ?? 100,
+    o.expansion ?? 0,
+    o.invert ? 1 : 0,
   ];
 
   const cases = [
@@ -376,6 +388,61 @@ async function main() {
   // 纯参数返回码
   const bad = ex.ec_render(0, W, H, 0, 3, 0, 1);
   check(bad === 0 || bad === 1, `参数不足时不崩（返回 ${bad}）`);
+
+  // 测试 ec_set_masks 矢量蒙版路径（模拟调整图层或蒙版模式=无：像素 alpha 全为 1，通过 ec_set_masks 传入矩形蒙版路径）
+  check(typeof ex.ec_set_masks === 'function', '导出 ec_set_masks 矢量蒙版钩子');
+  const [rx, ry, rw, rh] = RECT;
+  const vecMask = [
+    1, // mask_count = 1
+    1, // closed = true
+    0, // inverted = false
+    4, // 4 vertices
+    rx, ry,
+    rx + rw, ry,
+    rx + rw, ry + rh,
+    rx, ry + rh,
+  ];
+  // 调整图层输入：soft.plain（alpha 全是 1，没有任何图层透明度裁切）
+  const { out: vecRamp } = renderFrame(
+    ex,
+    W,
+    H,
+    P({ size: 0, feather: 48, basis: 2, source: 0, expansion: 16, invert: false }),
+    soft.plain,
+    vecMask
+  );
+  const { out: vecRampInv } = renderFrame(
+    ex,
+    W,
+    H,
+    P({ size: 0, feather: 48, basis: 2, source: 0, expansion: 16, invert: true }),
+    soft.plain,
+    vecMask
+  );
+  // 蒙版中心在 vecRamp 下被真实模糊（与原图 soft.plain 差异明显），而蒙版外远角 (20,20) 保持清晰
+  const centerIdx = ((200 * W) + 320) * 4;
+  const cornerIdx = ((20 * W) + 20) * 4;
+  let centerDiff = 0;
+  let cornerDiff = 0;
+  let invCornerDiff = 0;
+  for (let y = 180; y < 220; y++) {
+    for (let x = 300; x < 340; x++) {
+      const o = (y * W + x) * 4;
+      centerDiff += Math.abs(vecRamp[o] - soft.plain[o]);
+    }
+  }
+  centerDiff /= (40 * 40);
+  for (let y = 10; y < 30; y++) {
+    for (let x = 10; x < 30; x++) {
+      const o = (y * W + x) * 4;
+      cornerDiff += Math.abs(vecRamp[o] - soft.plain[o]);
+      invCornerDiff += Math.abs(vecRampInv[o] - soft.plain[o]);
+    }
+  }
+  cornerDiff /= (20 * 20);
+  invCornerDiff /= (20 * 20);
+  check(centerDiff > 0.05 && cornerDiff < 1e-5, `矢量蒙版（蒙版模式=无 / 调整图层）内部模糊(${centerDiff.toFixed(4)})、外部清晰(${cornerDiff.toFixed(6)})`);
+  check(invCornerDiff > 0.05 && vecRamp[centerIdx + 3] === 1 && vecRamp[cornerIdx + 3] === 1, `反转蒙版生效(${invCornerDiff.toFixed(4)})且全图 Alpha 保持 1 不被裁切`);
 
   console.log(failed === 0 ? '\n全部通过。' : `\n${failed} 项失败。`);
   if (failed) process.exit(1);

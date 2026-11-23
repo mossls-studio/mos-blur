@@ -3,8 +3,8 @@
   "category": { "zh": "MOS 模糊", "en": "MOS Blur" },
   "name": { "zh": "mos_模糊", "en": "mos_blur" },
   "description": {
-    "zh": "按图层蒙版做真羽化：蒙版覆盖率直接驱动模糊强度，预乘像素做归一化卷积——边缘的内容是真的被抹开、向边缘外扩散，而不是把不透明度调低。设 模糊=0 时只糊边缘，芯子保持清晰。",
-    "en": "True mask feather: the mask coverage drives the blur radius and the premultiplied pixels are averaged by normalized convolution, so edge content is genuinely smeared outward instead of fading opacity. Set Blur Size to 0 to blur only the rim and keep the centre sharp."
+    "zh": "按图层蒙版做真羽化（复合模糊式可变半径模糊）：直接摄取图层蒙版矢量路径（含模式为「无」的蒙版，调整图层上同样生效！）或 Alpha/亮度，按到蒙版边缘的有符号距离驱动每个像素的真实模糊半径——边缘内容是真的按逐渐变化的半径被卷积抹开，而不是把清晰图和模糊图做透明度叠加。设 模糊=0 时只糊蒙版区域/边缘。",
+    "en": "True mask-driven variable-radius blur: directly ingests the layer's vector mask paths (including masks set to None, so it works on Adjustment Layers too!) or Alpha/Luminance, driving each pixel's convolution blur radius by its signed distance to the mask edge instead of cross-fading opacity."
   },
   "groups": {
     "模糊": { "zh": "模糊", "en": "Blur" },
@@ -27,9 +27,12 @@
       "name": { "zh": "羽化基准", "en": "Feather Basis" },
       "options": [
         { "zh": "蒙版渐变", "en": "Mask Gradient" },
-        { "zh": "距边缘", "en": "Edge Distance" }
+        { "zh": "距边缘", "en": "Edge Distance" },
+        { "zh": "蒙版区域过渡", "en": "Mask Region Ramp" }
       ]
     },
+    "expansion": { "name": { "zh": "蒙版扩展", "en": "Mask Expansion" } },
+    "invert": { "name": { "zh": "反转蒙版", "en": "Invert Mask" } },
     "quality": {
       "name": { "zh": "质量", "en": "Quality" },
       "options": [
@@ -42,7 +45,8 @@
       "name": { "zh": "蒙版来源", "en": "Mask Source" },
       "options": [
         { "zh": "图层蒙版", "en": "Layer Mask" },
-        { "zh": "亮度", "en": "Luminance" }
+        { "zh": "亮度", "en": "Luminance" },
+        { "zh": "Alpha 通道", "en": "Alpha Channel" }
       ]
     },
     "keep_alpha": { "name": { "zh": "保留原不透明度", "en": "Keep Original Opacity" } },
