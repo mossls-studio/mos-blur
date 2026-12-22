@@ -96,4 +96,4 @@ MOS 套件的一部分：形变组（mos_shake、mos_shrink）、视效组（mos
 
 ## 许可证
 
-AGPL-3.0-or-later，见 `LICENSE`。
+Apache-2.0，见 `LICENSE`。

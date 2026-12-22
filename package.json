@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "mos_blur — 蒙版影响力模糊：按图层蒙版的羽化真实改变模糊强度，而不是降低不透明度。",
-  "license": "AGPL-3.0-or-later",
+  "license": "Apache-2.0",
   "author": "MOSSLS",
   "scripts": {
     "build": "node build.js",

@@ -81,4 +81,4 @@ Plug-in id `mos.blur`, category `MOS Blur`.
 
 ## License
 
-AGPL-3.0-or-later — see `LICENSE`.
+Apache-2.0 — see `LICENSE`.

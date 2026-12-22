@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 MOSSLS
 
 // tools/test_wasm.js — 在 Node 里当假宿主，离线跑 mos_blur.wasm，出 PNG 供肉眼检查。
