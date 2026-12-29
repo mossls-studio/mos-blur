@@ -44,19 +44,36 @@
       "group": "边缘羽化"
     },
     {
-      "id": "quality",
-      "name": "质量",
-      "type": "popup",
-      "default": 1,
-      "options": ["快速", "标准", "高质量"],
-      "group": "输出"
-    },
-    {
       "id": "source",
       "name": "蒙版来源",
       "type": "popup",
       "default": 0,
       "options": ["图层蒙版", "亮度", "Alpha 通道"],
+      "group": "边缘羽化"
+    },
+    {
+      "id": "expansion",
+      "name": "蒙版扩展",
+      "type": "slider",
+      "default": 0,
+      "min": -400,
+      "max": 400,
+      "decimals": 1,
+      "group": "边缘羽化"
+    },
+    {
+      "id": "invert",
+      "name": "反转蒙版",
+      "type": "checkbox",
+      "default": false,
+      "group": "边缘羽化"
+    },
+    {
+      "id": "quality",
+      "name": "质量",
+      "type": "popup",
+      "default": 1,
+      "options": ["快速", "标准", "高质量"],
       "group": "输出"
     },
     {
@@ -75,23 +92,6 @@
       "max": 100,
       "decimals": 0,
       "group": "输出"
-    },
-    {
-      "id": "expansion",
-      "name": "蒙版扩展",
-      "type": "slider",
-      "default": 0,
-      "min": -400,
-      "max": 400,
-      "decimals": 1,
-      "group": "边缘羽化"
-    },
-    {
-      "id": "invert",
-      "name": "反转蒙版",
-      "type": "checkbox",
-      "default": false,
-      "group": "边缘羽化"
     }
   ]
 }

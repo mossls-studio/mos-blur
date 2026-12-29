@@ -300,18 +300,18 @@ async function main() {
   const hard = makeScene(W, H, (x, y) => rectMask(x, y, RECT, 0.0));
   const ellipse = makeScene(W, H, (x, y) => ellipseMask(x, y, 320, 200, 200, 130, 36));
 
-  // 参数顺序：size, feather, curve, basis, quality, source, keep_alpha, mix, expansion, invert
+  // 参数顺序：size, feather, curve, basis, source, expansion, invert, quality, keep_alpha, mix
   const P = (o) => [
     o.size ?? 8,
     o.feather ?? 40,
     o.curve ?? 1,
     o.basis ?? 1,
-    o.quality ?? 1,
     o.source ?? 0,
-    o.keepAlpha ? 1 : 0,
-    o.mix ?? 100,
     o.expansion ?? 0,
     o.invert ? 1 : 0,
+    o.quality ?? 1,
+    o.keepAlpha ? 1 : 0,
+    o.mix ?? 100,
   ];
 
   const cases = [

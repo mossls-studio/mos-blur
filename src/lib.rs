@@ -509,12 +509,12 @@ pub extern "C" fn ec_render(
     let feather = sanitize(p(1)) * sc;
     let curve = p(2) as i32;
     let basis = p(3) as i32;
-    let quality = p(4) as i32;
-    let source = p(5) as i32;
-    let keep_alpha = p(6) > 0.5;
-    let mix = clamp01(p(7) * 0.01);
-    let expansion = if nparams >= 9 && p(8).is_finite() { p(8) * sc } else { 0.0 };
-    let invert = nparams >= 10 && p(9) > 0.5;
+    let source = p(4) as i32;
+    let expansion = if nparams >= 6 && p(5).is_finite() { p(5) * sc } else { 0.0 };
+    let invert = nparams >= 7 && p(6) > 0.5;
+    let quality = if nparams >= 8 { p(7) as i32 } else { 1 };
+    let keep_alpha = nparams >= 9 && p(8) > 0.5;
+    let mix = if nparams >= 10 { clamp01(p(9) * 0.01) } else { 1.0 };
 
     if size <= 0.0 && feather <= 0.0 {
         return 0; // 没有模糊，原样返回
